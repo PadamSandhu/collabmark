@@ -168,18 +168,14 @@ export class TextOperation {
     const op = new TextOperation();
     for (const item of raw) {
       if (typeof item === 'number') {
-        if (!Number.isInteger(item) || item === 0) {
-          throw new Error(`Invalid numeric op component: ${item}`);
-        }
+        if (item === 0) { continue; }
         if (item > 0) {
           op.retain(item);
         } else {
           op.delete(-item);
         }
       } else if (typeof item === 'string') {
-        if (item.length === 0) {
-          throw new Error('Empty string op component is invalid');
-        }
+        if (item.length === 0) { continue; }
         op.insert(item);
       } else {
         throw new Error(`Unsupported op component type: ${typeof item}`);
@@ -246,4 +242,112 @@ export class TextOperation {
     return result;
   }
 
+  static transform(
+    opA: TextOperation,
+    opB: TextOperation
+  ): [TextOperation, TextOperation] {
+    if (opA.baseLength !== opB.baseLength) {
+      throw new Error(
+        `Transform base length mismatch: opA=${opA.baseLength}, opB=${opB.baseLength}`
+      );
+    }
+    const primeA = new TextOperation();
+    const primeB = new TextOperation();
+    const opsA = opA.ops;
+    const opsB = opB.ops;
+    let iA = 0;
+    let iB = 0;
+    let curA: OpComponent | undefined = opsA[iA++];
+    let curB: OpComponent | undefined = opsB[iB++];
+
+    while (curA !== undefined || curB !== undefined) {
+      if (curA !== undefined && isInsert(curA)) {
+        primeA.insert(curA);
+        primeB.retain(curA.length);
+        curA = opsA[iA++];
+        continue;
+      }
+      if (curB !== undefined && isInsert(curB)) {
+        primeA.retain(curB.length);
+        primeB.insert(curB);
+        curB = opsB[iB++];
+        continue;
+      }
+      if (curA === undefined || curB === undefined) {
+        throw new Error('Transform exhausted one operation unexpectedly');
+      }
+
+      if (isRetain(curA) && isRetain(curB)) {
+        const minLen = Math.min(curA, curB);
+        primeA.retain(minLen);
+        primeB.retain(minLen);
+        curA = curA > minLen ? curA - minLen : opsA[iA++];
+        curB = curB > minLen ? curB - minLen : opsB[iB++];
+      } else if (isDelete(curA) && isDelete(curB)) {
+        const delA = -curA;
+        const delB = -curB;
+        const minLen = Math.min(delA, delB);
+        curA = delA > minLen ? -(delA - minLen) : opsA[iA++];
+        curB = delB > minLen ? -(delB - minLen) : opsB[iB++];
+      } else if (isDelete(curA) && isRetain(curB)) {
+        const delA = -curA;
+        const minLen = Math.min(delA, curB);
+        primeA.delete(minLen);
+        curA = delA > minLen ? -(delA - minLen) : opsA[iA++];
+        curB = curB > minLen ? curB - minLen : opsB[iB++];
+      } else if (isRetain(curA) && isDelete(curB)) {
+        const delB = -curB;
+        const minLen = Math.min(curA, delB);
+        primeB.delete(minLen);
+        curA = curA > minLen ? curA - minLen : opsA[iA++];
+        curB = delB > minLen ? -(delB - minLen) : opsB[iB++];
+      } else {
+        throw new Error('Unreachable transform state');
+      }
+    }
+
+    return [primeA, primeB];
+  }
+
+  static diffToOperation(prevText: string, nextText: string): TextOperation {
+    const op = new TextOperation();
+    if (prevText === nextText) {
+      if (prevText.length > 0) {
+        op.retain(prevText.length);
+      }
+      return op;
+    }
+
+    let prefix = 0;
+    const minLen = Math.min(prevText.length, nextText.length);
+    while (prefix < minLen && prevText.charCodeAt(prefix) === nextText.charCodeAt(prefix)) {
+      prefix++;
+    }
+
+    let suffix = 0;
+    while (
+      suffix < minLen - prefix &&
+      prevText.charCodeAt(prevText.length - 1 - suffix) ===
+        nextText.charCodeAt(nextText.length - 1 - suffix)
+    ) {
+      suffix++;
+    }
+
+    const deleteCount = prevText.length - prefix - suffix;
+    const inserted = nextText.slice(prefix, nextText.length - suffix);
+
+    if (prefix > 0) {
+      op.retain(prefix);
+    }
+    if (deleteCount > 0) {
+      op.delete(deleteCount);
+    }
+    if (inserted.length > 0) {
+      op.insert(inserted);
+    }
+    if (suffix > 0) {
+      op.retain(suffix);
+    }
+    return op;
+  }
 }
