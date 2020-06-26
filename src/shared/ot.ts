@@ -63,7 +63,13 @@ export class TextOperation {
     const len = this.ops.length;
     if (len >= 1 && isInsert(this.ops[len - 1])) {
       // Keep canonical delete-before-insert ordering at the same cursor offset.
-      this.ops.push(-n);
+      const trailingInsert = this.ops[len - 1] as string;
+      if (len >= 2 && isDelete(this.ops[len - 2])) {
+        this.ops[len - 2] = (this.ops[len - 2] as number) - n;
+      } else {
+        this.ops[len - 1] = -n;
+        this.ops.push(trailingInsert);
+      }
       return this;
     }
     if (len >= 1 && isDelete(this.ops[len - 1])) {
@@ -180,6 +186,64 @@ export class TextOperation {
       }
     }
     return op;
+  }
+
+  static compose(opA: TextOperation, opB: TextOperation): TextOperation {
+    if (opA.targetLength !== opB.baseLength) {
+      throw new Error(
+        `Compose length mismatch: opA.targetLength=${opA.targetLength}, opB.baseLength=${opB.baseLength}`
+      );
+    }
+    const result = new TextOperation();
+    const opsA = opA.ops;
+    const opsB = opB.ops;
+    let iA = 0;
+    let iB = 0;
+    let curA: OpComponent | undefined = opsA[iA++];
+    let curB: OpComponent | undefined = opsB[iB++];
+
+    while (curA !== undefined || curB !== undefined) {
+      if (curA !== undefined && isDelete(curA)) {
+        result.delete(-curA);
+        curA = opsA[iA++];
+        continue;
+      }
+      if (curB !== undefined && isInsert(curB)) {
+        result.insert(curB);
+        curB = opsB[iB++];
+        continue;
+      }
+      if (curA === undefined || curB === undefined) {
+        throw new Error('Compose exhausted one operation unexpectedly');
+      }
+
+      if (isRetain(curA) && isRetain(curB)) {
+        const minLen = Math.min(curA, curB);
+        result.retain(minLen);
+        curA = curA > minLen ? curA - minLen : opsA[iA++];
+        curB = curB > minLen ? curB - minLen : opsB[iB++];
+      } else if (isInsert(curA) && isDelete(curB)) {
+        const delB = -curB;
+        const minLen = Math.min(curA.length, delB);
+        curA = curA.length > minLen ? curA.slice(minLen) : opsA[iA++];
+        curB = delB > minLen ? -(delB - minLen) : opsB[iB++];
+      } else if (isInsert(curA) && isRetain(curB)) {
+        const minLen = Math.min(curA.length, curB);
+        result.insert(curA.slice(0, minLen));
+        curA = curA.length > minLen ? curA.slice(minLen) : opsA[iA++];
+        curB = curB > minLen ? curB - minLen : opsB[iB++];
+      } else if (isRetain(curA) && isDelete(curB)) {
+        const delB = -curB;
+        const minLen = Math.min(curA, delB);
+        result.delete(minLen);
+        curA = curA > minLen ? curA - minLen : opsA[iA++];
+        curB = delB > minLen ? -(delB - minLen) : opsB[iB++];
+      } else {
+        throw new Error('Unreachable compose state');
+      }
+    }
+
+    return result;
   }
 
 }
