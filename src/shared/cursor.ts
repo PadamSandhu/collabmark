@@ -54,3 +54,33 @@ export function clampCursor(
   };
 }
 
+export function offsetToLineColumn(
+  doc: string,
+  offset: number
+): { line: number; column: number } {
+  const clamped = Math.max(0, Math.min(offset, doc.length));
+  let line = 1;
+  let lastBreak = -1;
+  for (let i = 0; i < clamped; i++) {
+    if (doc.charCodeAt(i) === 10) {
+      line++;
+      lastBreak = i;
+    }
+  }
+  return {
+    line,
+    column: clamped - lastBreak,
+  };
+}
+
+export function selectionLabel(doc: string, cursor: CursorRange | null): string {
+  if (!cursor) {
+    return 'idle';
+  }
+  const headPos = offsetToLineColumn(doc, cursor.head);
+  if (cursor.anchor === cursor.head) {
+    return `Ln ${headPos.line}, Col ${headPos.column}`;
+  }
+  const span = Math.abs(cursor.head - cursor.anchor);
+  return `Ln ${headPos.line}, Col ${headPos.column} (${span} sel)`;
+}
