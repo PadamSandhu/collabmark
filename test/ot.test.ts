@@ -83,4 +83,61 @@ otSuite('compose collapses sequential operations cleanly', () => {
   assert.is(composed.apply(doc), 'service gateway policy');
 });
 
+otSuite('transform converges on overlapping inserts and deletes', () => {
+  const doc = 'rate limiter spec';
+  const opA = new TextOperation().retain(5).insert('token ').retain(12);
+  const opB = new TextOperation().retain(5).delete(7).insert('quota').retain(5);
+
+  const [aPrime, bPrime] = TextOperation.transform(opA, opB);
+  const fromA = bPrime.apply(opA.apply(doc));
+  const fromB = aPrime.apply(opB.apply(doc));
+
+  assert.is(fromA, fromB);
+  assert.is(fromA, 'rate token quota spec');
+  assert.ok(TextOperation.compose(opA, bPrime).equals(TextOperation.compose(opB, aPrime)));
+});
+
+otSuite('randomized fuzzer satisfies OT diamond property across 250 pairs', () => {
+  const rand = createRng(90210);
+  const seeds = [
+    '',
+    'rfc-014',
+    'distributed consensus ledger\nsection 1\n',
+    'throughput=12000 req/s; p99=18ms; quorum=3',
+  ];
+
+  for (let i = 0; i < 250; i++) {
+    const base = seeds[i % seeds.length];
+    const opA = randomOp(base, rand);
+    const opB = randomOp(base, rand);
+
+    const [aPrime, bPrime] = TextOperation.transform(opA, opB);
+    const docA = opA.apply(base);
+    const docB = opB.apply(base);
+    const finalA = bPrime.apply(docA);
+    const finalB = aPrime.apply(docB);
+
+    assert.is(finalA, finalB, `Convergence failed at iteration ${i}`);
+    assert.ok(
+      TextOperation.compose(opA, bPrime).equals(TextOperation.compose(opB, aPrime)),
+      `Composition diamond failed at iteration ${i}`
+    );
+  }
+});
+
+otSuite('diffToOperation builds minimal valid operations', () => {
+  const cases: Array<[string, string]> = [
+    ['', 'hello world'],
+    ['hello world', ''],
+    ['abcdef', 'abXYZef'],
+    ['same text', 'same text'],
+    ['prefix_mid_suffix', 'prefix_updated_suffix'],
+  ];
+
+  for (const [prev, next] of cases) {
+    const op = TextOperation.diffToOperation(prev, next);
+    assert.is(op.apply(prev), next);
+  }
+});
+
 otSuite.run();
