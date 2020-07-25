@@ -140,4 +140,19 @@ otSuite('diffToOperation builds minimal valid operations', () => {
   }
 });
 
+otSuite('transforms cursor offsets and selections across remote edits', () => {
+  const doc = 'hello world';
+  const insertBefore = new TextOperation().retain(2).insert('XX').retain(9);
+  assert.is(transformIndex(6, insertBefore, false), 8);
+  assert.is(transformIndex(2, insertBefore, false), 2);
+  assert.is(transformIndex(2, insertBefore, true), 4);
+
+  const deleteOverlap = new TextOperation().retain(3).delete(4).retain(4);
+  const transformed = transformCursor({ anchor: 4, head: 9 }, deleteOverlap, false);
+  assert.equal(transformed, { anchor: 3, head: 5 });
+
+  assert.equal(clampCursor({ anchor: -3, head: 99 }, 10), { anchor: 0, head: 10 });
+  assert.is(selectionLabel('line1\nline2', { anchor: 6, head: 9 }), 'Ln 2, Col 4 (3 sel)');
+});
+
 otSuite.run();
