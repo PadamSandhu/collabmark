@@ -225,4 +225,29 @@ export class WorkspaceStore {
     );
   }
 
+  updateDocMeta(
+    id: string,
+    patch: { title?: string; status?: DocStatus }
+  ): RfcDocument | null {
+    const existing = this.getDoc(id);
+    if (!existing) {
+      return null;
+    }
+    const title = patch.title !== undefined ? patch.title.trim() : existing.title;
+    if (!title) {
+      throw new Error('Title cannot be empty');
+    }
+    const status = patch.status !== undefined ? patch.status : existing.status;
+    if (!isValidStatus(status)) {
+      throw new Error(`Invalid RFC status: ${status}`);
+    }
+    const now = new Date().toISOString();
+    this.db.run(
+      `UPDATE documents SET title = ?, status = ?, updated_at = ? WHERE id = ?`,
+      [title, status, now, existing.id]
+    );
+    this.persist();
+    return this.getDoc(existing.id);
+  }
+
 }
