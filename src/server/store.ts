@@ -250,4 +250,84 @@ export class WorkspaceStore {
     return this.getDoc(existing.id);
   }
 
+  getRevisionsAfter(docId: string, afterRev: number): RevisionRecord[] {
+    return this.queryAll(
+      `SELECT doc_id, rev, author_id, op_json, created_at
+       FROM revisions WHERE doc_id = ? AND rev > ? ORDER BY rev ASC`,
+      [docId, afterRev],
+      mapRevision
+    );
+  }
+
+  getRevisions(docId: string, limit = 100): RevisionRecord[] {
+    const doc = this.getDoc(docId);
+    if (!doc) {
+      return [];
+    }
+    return this.queryAll(
+      `SELECT doc_id, rev, author_id, op_json, created_at
+       FROM revisions WHERE doc_id = ? ORDER BY rev DESC LIMIT ?`,
+      [doc.id, limit],
+      mapRevision
+    );
+  }
+
+  applyRevision(
+    docId: string,
+    baseRev: number,
+    authorId: string,
+    incomingOp: TextOperation
+  ): RevisionApplyResult {
+    const doc = this.getDoc(docId);
+    if (!doc) {
+      throw new Error(`Document not found: ${docId}`);
+    }
+    if (!Number.isInteger(baseRev) || baseRev < 0 || baseRev > doc.revision) {
+      throw new Error(
+        `Invalid base revision ${baseRev} for document at revision ${doc.revision}`
+      );
+    }
+
+    let transformed = incomingOp;
+    if (baseRev < doc.revision) {
+      const intervening = this.getRevisionsAfter(doc.id, baseRev);
+      if (intervening.length !== doc.revision - baseRev) {
+        throw new Error('Revision history gap detected during OT rebase');
+      }
+      for (const record of intervening) {
+        const serverOp = TextOperation.fromJSON(JSON.parse(record.op_json));
+        const [rebased] = TextOperation.transform(transformed, serverOp);
+        transformed = rebased;
+      }
+    }
+
+    const nextContent = transformed.apply(doc.content);
+    const nextRevision = doc.revision + 1;
+    const now = new Date().toISOString();
+    const opJson = JSON.stringify(transformed.toJSON());
+
+    this.db.run('BEGIN TRANSACTION;');
+    try {
+      this.db.run(
+        `INSERT INTO revisions (doc_id, rev, author_id, op_json, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [doc.id, nextRevision, authorId, opJson, now]
+      );
+      this.db.run(
+        `UPDATE documents SET content = ?, revision = ?, updated_at = ? WHERE id = ?`,
+        [nextContent, nextRevision, now, doc.id]
+      );
+      this.db.run('COMMIT;');
+    } catch (err) {
+      this.db.run('ROLLBACK;');
+      throw err;
+    }
+
+    this.persist();
+    return {
+      document: this.getDoc(doc.id)!,
+      appliedOp: transformed,
+    };
+  }
+
 }
