@@ -330,4 +330,112 @@ export class WorkspaceStore {
     };
   }
 
+  createSnapshot(docId: string, label: string, createdBy: string): SnapshotRecord {
+    const doc = this.getDoc(docId);
+    if (!doc) {
+      throw new Error(`Document not found: ${docId}`);
+    }
+    const cleanLabel = (label || '').trim() || `Revision ${doc.revision}`;
+    const id = `snap_${nanoid(10)}`;
+    const now = new Date().toISOString();
+
+    this.db.run(
+      `INSERT INTO snapshots (id, doc_id, rev, label, content, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, doc.id, doc.revision, cleanLabel, doc.content, createdBy || 'system', now]
+    );
+    this.persist();
+    return this.getSnapshot(id)!;
+  }
+
+  getSnapshot(snapshotId: string): SnapshotRecord | null {
+    return this.queryOne(
+      `SELECT id, doc_id, rev, label, content, created_by, created_at
+       FROM snapshots WHERE id = ? LIMIT 1`,
+      [snapshotId],
+      mapSnapshot
+    );
+  }
+
+  listSnapshots(docId: string): SnapshotRecord[] {
+    const doc = this.getDoc(docId);
+    if (!doc) {
+      return [];
+    }
+    return this.queryAll(
+      `SELECT id, doc_id, rev, label, content, created_by, created_at
+       FROM snapshots WHERE doc_id = ? ORDER BY rev DESC, created_at DESC`,
+      [doc.id],
+      mapSnapshot
+    );
+  }
+
+  diffSnapshot(docId: string, snapshotId: string): DiffLine[] {
+    const doc = this.getDoc(docId);
+    if (!doc) {
+      throw new Error(`Document not found: ${docId}`);
+    }
+    const snap = this.getSnapshot(snapshotId);
+    if (!snap || snap.doc_id !== doc.id) {
+      throw new Error(`Snapshot not found: ${snapshotId}`);
+    }
+    return computeLineDiff(snap.content, doc.content);
+  }
+
+  restoreSnapshot(
+    docId: string,
+    snapshotId: string,
+    restoredBy: string
+  ): RevisionApplyResult {
+    const doc = this.getDoc(docId);
+    if (!doc) {
+      throw new Error(`Document not found: ${docId}`);
+    }
+    const snap = this.getSnapshot(snapshotId);
+    if (!snap || snap.doc_id !== doc.id) {
+      throw new Error(`Snapshot not found: ${snapshotId}`);
+    }
+    const restoreOp = TextOperation.diffToOperation(doc.content, snap.content);
+    return this.applyRevision(doc.id, doc.revision, restoredBy || 'restore', restoreOp);
+  }
+}
+
+export function computeLineDiff(oldText: string, newText: string): DiffLine[] {
+  const a = oldText.split('\n');
+  const b = newText.split('\n');
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const lines: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  let lineNum = 1;
+
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      lines.push({ type: 'equal', text: a[i], lineNumber: lineNum++ });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      lines.push({ type: 'remove', text: a[i++], lineNumber: lineNum });
+    } else {
+      lines.push({ type: 'add', text: b[j++], lineNumber: lineNum++ });
+    }
+  }
+
+  while (i < m) {
+    lines.push({ type: 'remove', text: a[i++], lineNumber: lineNum });
+  }
+  while (j < n) {
+    lines.push({ type: 'add', text: b[j++], lineNumber: lineNum++ });
+  }
+
+  return lines;
 }
