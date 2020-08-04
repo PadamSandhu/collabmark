@@ -76,7 +76,7 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
     breaks: false,
     headerIds: true,
   });
-  const html = rawHtml;
+  const html = sanitizeHtml(rawHtml);
   const headings = extractHeadings(source);
   const wordCount = countWords(source);
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 220));
