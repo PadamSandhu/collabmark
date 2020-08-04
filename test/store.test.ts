@@ -62,4 +62,28 @@ storeSuite('rebases stale client operations against intervening server revisions
   store.close();
 });
 
+storeSuite('creates snapshots, computes line diffs, and restores snapshots', async () => {
+  const store = await WorkspaceStore.open(':memory:');
+  const doc = store.createDoc({
+    title: 'RFC Snapshot Test',
+    content: 'line one\nline two',
+  });
+
+  const snap = store.createSnapshot(doc.id, 'v1 baseline', 'priya');
+  assert.is(snap.rev, 0);
+
+  const edit = TextOperation.diffToOperation(doc.content, 'line one\nline two updated\nline three');
+  store.applyRevision(doc.id, 0, 'priya', edit);
+
+  const diff = store.diffSnapshot(doc.id, snap.id);
+  assert.ok(diff.some((line) => line.type === 'remove' && line.text === 'line two'));
+  assert.ok(diff.some((line) => line.type === 'add' && line.text === 'line three'));
+
+  const restored = store.restoreSnapshot(doc.id, snap.id, 'devon');
+  assert.is(restored.document.content, 'line one\nline two');
+  assert.is(restored.document.revision, 2);
+
+  store.close();
+});
+
 storeSuite.run();
