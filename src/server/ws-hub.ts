@@ -68,14 +68,7 @@ export class CollaborationHub {
 
   close(): Promise<void> {
     clearInterval(this.heartbeat);
-    for (const ws of this.sessions.keys()) {
-      ws.terminate();
-    }
-    this.sessions.clear();
-    this.rooms.clear();
-    return new Promise((resolve) => {
-      this.wss.close(() => resolve());
-    });
+    return new Promise((resolve) => this.wss.close(() => resolve()));
   }
 
   getRoomPeers(docId: string): CollaboratorPresence[] {
@@ -92,14 +85,70 @@ export class CollaborationHub {
     }));
   }
 
+  notifyRestore(docId: string, document: RfcDocument, snapshotId: string): void {
+    const room = this.rooms.get(docId);
+    if (!room) {
+      return;
+    }
+    for (const peer of room.values()) {
+      peer.cursor = clampCursor(peer.cursor, document.content.length);
+    }
+    this.broadcast(docId, {
+      type: 'restored',
+      docId,
+      revision: document.revision,
+      content: document.content,
+      snapshotId,
+    });
+  }
+
   private handleConnection(ws: WebSocket): void {
-    ws.on('message', (raw) => {
-      const msg = JSON.parse(raw.toString()) as ClientWsMessage;
-      if (msg.type === 'join') {
-        this.handleJoin(ws, msg);
+    ws.on('pong', () => {
+      const session = this.sessions.get(ws);
+      if (session) {
+        session.isAlive = true;
       }
     });
+
+    ws.on('message', (raw) => {
+      let msg: ClientWsMessage;
+      try {
+        msg = JSON.parse(raw.toString()) as ClientWsMessage;
+      } catch (_err) {
+        this.send(ws, {
+          type: 'error',
+          code: 'INVALID_JSON',
+          message: 'Message must be valid JSON',
+        });
+        return;
+      }
+
+      if (!msg || typeof msg.type !== 'string') {
+        this.send(ws, {
+          type: 'error',
+          code: 'INVALID_MESSAGE',
+          message: 'Missing message type',
+        });
+        return;
+      }
+
+      if (msg.type === 'join') {
+        this.handleJoin(ws, msg);
+      } else if (msg.type === 'op') {
+        this.handleOp(ws, msg);
+      } else if (msg.type === 'cursor') {
+        this.handleCursor(ws, msg);
+      } else {
+        this.send(ws, {
+          type: 'error',
+          code: 'UNKNOWN_TYPE',
+          message: 'Unsupported message type',
+        });
+      }
+    });
+
     ws.on('close', () => this.removePeer(ws));
+    ws.on('error', () => this.removePeer(ws));
   }
 
   private handleJoin(
@@ -159,6 +208,93 @@ export class CollaborationHub {
     );
   }
 
+  private handleOp(
+    ws: WebSocket,
+    msg: Extract<ClientWsMessage, { type: 'op' }>
+  ): void {
+    const session = this.sessions.get(ws);
+    if (!session || session.docId !== msg.docId) {
+      this.send(ws, {
+        type: 'error',
+        code: 'NOT_JOINED',
+        message: 'Join document room before submitting operations',
+      });
+      return;
+    }
+
+    try {
+      const incomingOp = TextOperation.fromJSON(msg.op);
+      const { document, appliedOp } = this.store.applyRevision(
+        session.docId,
+        msg.baseRev,
+        session.clientId,
+        incomingOp
+      );
+
+      session.lastSeenAt = new Date().toISOString();
+      const room = this.rooms.get(session.docId);
+      if (room) {
+        for (const peer of room.values()) {
+          if (peer.ws !== ws && peer.cursor) {
+            peer.cursor = transformCursor(peer.cursor, appliedOp, false);
+          }
+        }
+      }
+
+      this.send(ws, {
+        type: 'ack',
+        docId: session.docId,
+        revision: document.revision,
+        opId: msg.opId,
+      });
+
+      this.broadcast(
+        session.docId,
+        {
+          type: 'op',
+          docId: session.docId,
+          clientId: session.clientId,
+          revision: document.revision,
+          op: appliedOp.toJSON(),
+        },
+        ws
+      );
+    } catch (err) {
+      this.send(ws, {
+        type: 'error',
+        code: 'OP_REJECTED',
+        message: err instanceof Error ? err.message : 'Failed to apply operation',
+      });
+    }
+  }
+
+  private handleCursor(
+    ws: WebSocket,
+    msg: Extract<ClientWsMessage, { type: 'cursor' }>
+  ): void {
+    const session = this.sessions.get(ws);
+    if (!session || session.docId !== msg.docId) {
+      return;
+    }
+    const doc = this.store.getDoc(session.docId);
+    if (!doc) {
+      return;
+    }
+    session.cursor = clampCursor(msg.cursor, doc.content.length);
+    session.lastSeenAt = new Date().toISOString();
+
+    this.broadcast(
+      session.docId,
+      {
+        type: 'cursor',
+        docId: session.docId,
+        clientId: session.clientId,
+        cursor: session.cursor,
+      },
+      ws
+    );
+  }
+
   private removePeer(ws: WebSocket): void {
     const session = this.sessions.get(ws);
     if (!session) {
@@ -170,12 +306,6 @@ export class CollaborationHub {
       room.delete(ws);
       if (room.size === 0) {
         this.rooms.delete(session.docId);
-      } else {
-        this.broadcast(session.docId, {
-          type: 'presence',
-          docId: session.docId,
-          peers: this.getRoomPeers(session.docId),
-        });
       }
     }
   }
