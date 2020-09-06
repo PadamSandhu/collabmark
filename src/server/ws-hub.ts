@@ -64,6 +64,9 @@ export class CollaborationHub {
         }
       }
     }, 30000);
+    if (this.heartbeat.unref) {
+      this.heartbeat.unref();
+    }
   }
 
   close(): Promise<void> {
