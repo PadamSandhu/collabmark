@@ -2,9 +2,11 @@ import express, { Express, NextFunction, Request, Response } from 'express';
 import { DocStatus } from '../shared/types';
 import { isValidStatus, WorkspaceStore } from './store';
 import { renderMarkdown } from './markdown';
+import { CollaborationHub } from './ws-hub';
 
 export function createApp(
-  store: WorkspaceStore
+  store: WorkspaceStore,
+  getHub?: () => CollaborationHub | null
 ): Express {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
@@ -71,7 +73,9 @@ export function createApp(
       return;
     }
     const snapshots = store.listSnapshots(doc.id);
-    res.json({ doc, snapshots, peers: [] });
+    const hub = getHub ? getHub() : null;
+    const peers = hub ? hub.getRoomPeers(doc.id) : [];
+    res.json({ doc, snapshots, peers });
   });
 
   app.patch('/api/docs/:id', (req: Request, res: Response) => {
@@ -152,6 +156,10 @@ export function createApp(
         snapshotId,
         restoredBy
       );
+      const hub = getHub ? getHub() : null;
+      if (hub) {
+        hub.notifyRestore(document.id, document, snapshotId);
+      }
       res.json({ doc: document });
     } catch (err) {
       res.status(404).json({
