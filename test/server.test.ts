@@ -290,4 +290,34 @@ serverSuite('WebSocket hub converges concurrent stale client ops and broadcasts 
   }
 });
 
+serverSuite('returns proper HTTP error statuses and WS room errors', async () => {
+  const srv = await startServer({ port: 0, dbPath: ':memory:' });
+  try {
+    const missing = await httpRequest(srv.port, 'GET', '/api/docs/missing-id');
+    assert.is(missing.status, 404);
+
+    const badFilter = await httpRequest(srv.port, 'GET', '/api/docs?status=invalid');
+    assert.is(badFilter.status, 400);
+
+    const client = await connectWs(`ws://127.0.0.1:${srv.port}/ws`);
+    client.ws.send(
+      JSON.stringify({
+        type: 'op',
+        docId: 'missing',
+        clientId: 'cli-x',
+        baseRev: 0,
+        op: ['hi'],
+      })
+    );
+    const errMsg = await client.nextMessage((m) => m.type === 'error');
+    assert.is(errMsg.type, 'error');
+    if (errMsg.type === 'error') {
+      assert.is(errMsg.code, 'NOT_JOINED');
+    }
+    client.ws.close();
+  } finally {
+    await srv.close();
+  }
+});
+
 serverSuite.run();
