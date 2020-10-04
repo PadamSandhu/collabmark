@@ -169,6 +169,9 @@ export class ClientSyncSession {
       return null;
     }
     this.content = op.apply(this.content);
+    if (nextCursor !== undefined) {
+      this.cursor = nextCursor;
+    }
     this.state = this.state.applyClient(this, op);
     return op;
   }
@@ -184,6 +187,9 @@ export class ClientSyncSession {
     this.state = state;
     this.content = applied.apply(this.content);
     this.revision = nextRevision;
+    if (this.cursor) {
+      this.cursor = transformCursor(this.cursor, applied, false);
+    }
     return applied;
   }
 
