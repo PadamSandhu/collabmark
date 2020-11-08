@@ -120,6 +120,91 @@ export const App: React.FC<AppProps> = ({
     [apiBase]
   );
 
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof WebSocket === 'undefined') {
+      return;
+    }
+    if (!activeDoc) {
+      return;
+    }
+
+    const targetUrl =
+      wsUrl ||
+      `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${
+        window.location.host
+      }/ws`;
+    const ws = new WebSocket(targetUrl);
+    wsRef.current = ws;
+
+    sessionRef.current.setSendHandler((outbound) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({
+            type: 'op',
+            docId: activeDoc.id,
+            clientId: clientIdRef.current,
+            baseRev: outbound.baseRev,
+            op: outbound.op,
+            opId: outbound.opId,
+          })
+        );
+      }
+    });
+
+    ws.onopen = () => {
+      setConnected(true);
+      ws.send(
+        JSON.stringify({
+          type: 'join',
+          docId: activeDoc.id,
+          clientId: clientIdRef.current,
+          name: clientName,
+        })
+      );
+    };
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(String(event.data)) as ServerWsMessage;
+      if (msg.type === 'joined') {
+        sessionRef.current.reset(msg.content, msg.revision);
+        setContent(msg.content);
+        setRevision(msg.revision);
+        setPeers(msg.peers);
+        setSyncState(sessionRef.current.getStateName());
+      } else if (msg.type === 'ack') {
+        sessionRef.current.serverAck(msg.revision);
+        setRevision(msg.revision);
+        setSyncState(sessionRef.current.getStateName());
+      } else if (msg.type === 'op') {
+        sessionRef.current.applyRemoteOperation(msg.op, msg.revision);
+        setContent(sessionRef.current.content);
+        setRevision(sessionRef.current.revision);
+        setLocalCursor(sessionRef.current.cursor);
+        setSyncState(sessionRef.current.getStateName());
+      } else if (msg.type === 'presence') {
+        setPeers(msg.peers);
+      } else if (msg.type === 'cursor') {
+        setPeers((prev) =>
+          prev.map((peer) =>
+            peer.clientId === msg.clientId
+              ? { ...peer, cursor: msg.cursor }
+              : peer
+          )
+        );
+
+      }
+    };
+
+    ws.onclose = () => {
+      setConnected(false);
+    };
+
+    return () => {
+      ws.close();
+      wsRef.current = null;
+    };
+  }, [activeDoc ? activeDoc.id : null, clientName, wsUrl]);
+
   const handleEditorChange = (nextText: string, nextCursor: CursorRange | null) => {
     sessionRef.current.applyLocalText(nextText, nextCursor);
     setContent(sessionRef.current.content);
