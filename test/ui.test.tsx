@@ -83,4 +83,116 @@ uiSuite('App and workspace components render semantic HTML via ReactDOMServer', 
   assert.ok(emptyHtml.includes('Select an RFC document from the sidebar'));
 });
 
+uiSuite('PreviewPane renders headings outline and strips unsafe script tags', () => {
+  const html = ReactDOMServer.renderToString(
+    React.createElement(PreviewPane, {
+      content: '# Protocol Spec\n## Rollout Plan\n<script>alert(1)</script>\nSafe text.',
+    })
+  );
+
+  assert.ok(html.includes('Protocol Spec'));
+  assert.ok(html.includes('Rollout Plan'));
+  assert.ok(html.includes('Safe text.'));
+  assert.not.ok(html.includes('<script>'));
+});
+
+uiSuite('RevisionTimeline and PresenceBar render snapshots, diffs, and controls', () => {
+  const noop = () => undefined;
+
+  const sidebarHtml = ReactDOMServer.renderToString(
+    React.createElement(DocSidebar, {
+      docs: [],
+      activeDocId: null,
+      searchQuery: '',
+      statusFilter: 'all',
+      onSearchChange: noop,
+      onStatusFilterChange: noop,
+      onSelectDoc: noop,
+      onCreateDoc: noop,
+    })
+  );
+  assert.ok(sidebarHtml.includes('No documents match the current filter.'));
+
+  const presenceHtml = ReactDOMServer.renderToString(
+    React.createElement(PresenceBar, {
+      title: 'RFC-019',
+      status: 'review',
+      revision: 3,
+      connected: true,
+      syncState: 'AwaitingWithBuffer',
+      peers: [],
+      content: 'hello',
+      showHistory: true,
+      onStatusChange: noop,
+      onToggleHistory: noop,
+      onSaveSnapshot: noop,
+    })
+  );
+  assert.ok(presenceHtml.includes('Buffered'));
+
+  const editorHtml = ReactDOMServer.renderToString(
+    React.createElement(EditorPane, {
+      content: 'line1\nline2',
+      localCursor: { anchor: 0, head: 2 },
+      peers: [],
+      onChange: noop,
+      onCursorChange: noop,
+    })
+  );
+  assert.ok(editorHtml.includes('2 lines'));
+
+  const closedDrawer = ReactDOMServer.renderToString(
+    React.createElement(RevisionTimeline, {
+      open: false,
+      revisions: [],
+      snapshots: [],
+      selectedSnapshotId: null,
+      diffLines: [],
+      onClose: noop,
+      onCreateSnapshot: noop,
+      onSelectSnapshot: noop,
+      onRestoreSnapshot: noop,
+    })
+  );
+  assert.is(closedDrawer, '');
+
+  const openDrawer = ReactDOMServer.renderToString(
+    React.createElement(RevisionTimeline, {
+      open: true,
+      revisions: [
+        {
+          doc_id: 'rfc-014',
+          rev: 2,
+          author_id: 'priya',
+          op_json: '[5,"!"]',
+          created_at: '2020-11-12T19:32:25.000Z',
+        },
+      ],
+      snapshots: [
+        {
+          id: 'snap-1',
+          doc_id: 'rfc-014',
+          rev: 1,
+          label: 'Pre-Review',
+          content: 'old line',
+          created_by: 'elena',
+          created_at: '2020-11-12T19:00:00.000Z',
+        },
+      ],
+      selectedSnapshotId: 'snap-1',
+      diffLines: [
+        { type: 'remove', text: 'old line', lineNumber: 1 },
+        { type: 'add', text: 'new line', lineNumber: 1 },
+      ],
+      onClose: noop,
+      onCreateSnapshot: noop,
+      onSelectSnapshot: noop,
+      onRestoreSnapshot: noop,
+    })
+  );
+  assert.ok(openDrawer.includes('Pre-Review'));
+  assert.ok(openDrawer.includes('Diff vs Current'));
+  assert.ok(openDrawer.includes('new line'));
+});
+
 uiSuite.run();
