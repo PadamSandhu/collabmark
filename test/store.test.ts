@@ -5,6 +5,7 @@ import { suite } from 'uvu';
 import * as assert from 'uvu/assert';
 import { TextOperation } from '../src/shared/ot';
 import { computeLineDiff, WorkspaceStore } from '../src/server/store';
+import { seedWorkspace } from '../scripts/seed';
 
 const storeSuite = suite('store');
 
@@ -83,6 +84,50 @@ storeSuite('creates snapshots, computes line diffs, and restores snapshots', asy
   assert.is(restored.document.content, 'line one\nline two');
   assert.is(restored.document.revision, 2);
 
+  store.close();
+});
+
+storeSuite('persists documents, revisions, and snapshots to sqlite file on disk', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'collabmark-store-'));
+  const dbPath = path.join(tmpDir, 'workspace.sqlite');
+
+  try {
+    const store1 = await WorkspaceStore.open(dbPath);
+    await seedWorkspace(store1);
+    const docsBefore = store1.listDocs();
+    assert.is(docsBefore.length, 4);
+    store1.close();
+
+    const store2 = await WorkspaceStore.open(dbPath);
+    await seedWorkspace(store2);
+    const docsAfter = store2.listDocs();
+    assert.is(docsAfter.length, 4);
+    const rfc14 = store2.getDoc('rfc-014');
+    assert.ok(rfc14);
+    assert.is(rfc14!.revision, 1);
+    assert.is(store2.listSnapshots('rfc-014').length, 1);
+    store2.close();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+storeSuite('computeLineDiff handles insertions and deletions accurately', () => {
+  const diff = computeLineDiff('a\nb\nc', 'a\nx\nc\nd');
+  assert.ok(diff.some((l) => l.type === 'remove' && l.text === 'b'));
+  assert.ok(diff.some((l) => l.type === 'add' && l.text === 'x'));
+  assert.ok(diff.some((l) => l.type === 'add' && l.text === 'd'));
+});
+
+storeSuite('rejects invalid RFC statuses, missing documents, and cross-doc snapshots', async () => {
+  const store = await WorkspaceStore.open(':memory:');
+  assert.is(store.getDoc('nonexistent'), null);
+  assert.throws(() => store.createDoc({ title: 'Bad', status: 'archived' as any }));
+
+  const d1 = store.createDoc({ title: 'Doc One', content: 'one' });
+  const d2 = store.createDoc({ title: 'Doc Two', content: 'two' });
+  const snap1 = store.createSnapshot(d1.id, 's1', 'elena');
+  assert.throws(() => store.restoreSnapshot(d2.id, snap1.id, 'elena'), /Snapshot not found/);
   store.close();
 });
 
