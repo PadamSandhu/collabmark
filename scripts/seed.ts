@@ -61,6 +61,35 @@ export async function seedWorkspace(store: WorkspaceStore): Promise<void> {
   store.applyRevision(rfc19.id, rfc19.revision, 'marcus.vance', op19);
   store.createSnapshot(rfc19.id, 'Pre-Architecture Review', 'marcus.vance');
 
+  store.createDoc({
+    id: 'rfc-023',
+    slug: 'rfc-023-webhook-key-rotation',
+    title: 'RFC-023: Dual-Key Webhook HMAC Rotation',
+    status: 'draft',
+    content: [
+      '# RFC-023: Dual-Key Webhook HMAC Rotation',
+      '',
+      '## Problem',
+      'Single-secret webhook verification causes dropped deliveries during key rollover.',
+      '',
+      '## Proposal',
+      'Emit `X-Signature-Ed25519` headers carrying both active and previous key IDs for 24h.',
+      '',
+    ].join('\n'),
+  });
+
+  store.createDoc({
+    id: 'rfc-008',
+    slug: 'rfc-008-legacy-xml-transport',
+    title: 'RFC-008: Legacy Batch XML Transport',
+    status: 'superseded',
+    content: [
+      '# RFC-008: Legacy Batch XML Transport',
+      '',
+      'Superseded by RFC-019 and gRPC streaming ingestion.',
+      '',
+    ].join('\n'),
+  });
 }
 
 if (require.main === module) {
