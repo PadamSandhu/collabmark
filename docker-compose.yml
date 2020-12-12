@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  collabmark:
+    build: .
+    ports:
+      - '4100:4100'
+    environment:
+      PORT: '4100'
+      COLLABMARK_DB: '/data/collabmark.sqlite'
+    volumes:
+      - collabmark-data:/data
+
+volumes:
+  collabmark-data:
