@@ -219,7 +219,7 @@ export class TextOperation {
         curA = curA > minLen ? curA - minLen : opsA[iA++];
         curB = curB > minLen ? curB - minLen : opsB[iB++];
       } else if (isInsert(curA) && isDelete(curB)) {
-        const delB = -curB;
+        const delB: number = -curB;
         const minLen = Math.min(curA.length, delB);
         curA = curA.length > minLen ? curA.slice(minLen) : opsA[iA++];
         curB = delB > minLen ? -(delB - minLen) : opsB[iB++];
@@ -229,7 +229,7 @@ export class TextOperation {
         curA = curA.length > minLen ? curA.slice(minLen) : opsA[iA++];
         curB = curB > minLen ? curB - minLen : opsB[iB++];
       } else if (isRetain(curA) && isDelete(curB)) {
-        const delB = -curB;
+        const delB: number = -curB;
         const minLen = Math.min(curA, delB);
         result.delete(minLen);
         curA = curA > minLen ? curA - minLen : opsA[iA++];
@@ -284,19 +284,19 @@ export class TextOperation {
         curA = curA > minLen ? curA - minLen : opsA[iA++];
         curB = curB > minLen ? curB - minLen : opsB[iB++];
       } else if (isDelete(curA) && isDelete(curB)) {
-        const delA = -curA;
-        const delB = -curB;
+        const delA: number = -curA;
+        const delB: number = -curB;
         const minLen = Math.min(delA, delB);
         curA = delA > minLen ? -(delA - minLen) : opsA[iA++];
         curB = delB > minLen ? -(delB - minLen) : opsB[iB++];
       } else if (isDelete(curA) && isRetain(curB)) {
-        const delA = -curA;
+        const delA: number = -curA;
         const minLen = Math.min(delA, curB);
         primeA.delete(minLen);
         curA = delA > minLen ? -(delA - minLen) : opsA[iA++];
         curB = curB > minLen ? curB - minLen : opsB[iB++];
       } else if (isRetain(curA) && isDelete(curB)) {
-        const delB = -curB;
+        const delB: number = -curB;
         const minLen = Math.min(curA, delB);
         primeB.delete(minLen);
         curA = curA > minLen ? curA - minLen : opsA[iA++];
