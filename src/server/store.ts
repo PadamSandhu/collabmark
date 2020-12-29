@@ -160,7 +160,8 @@ export class WorkspaceStore {
     }
     const id = input.id || `doc_${nanoid(10)}`;
     const baseSlug = input.slug ? slugify(input.slug) : slugify(title);
-    const slug = baseSlug;
+    const existingSlug = this.getDocBySlug(baseSlug);
+    const slug = existingSlug ? `${baseSlug}-${nanoid(4).toLowerCase()}` : baseSlug;
     const content = input.content !== undefined ? input.content : `# ${title}\n\n`;
     const now = new Date().toISOString();
 
