@@ -100,7 +100,10 @@ export function createApp(
       res.status(404).json({ error: 'Document not found' });
       return;
     }
-    const limit = Number(req.query.limit || 50);
+    const rawLimit = Number(req.query.limit || 50);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(200, Math.floor(rawLimit)))
+      : 50;
     const revisions = store.getRevisions(doc.id, limit);
     res.json({ revisions });
   });
