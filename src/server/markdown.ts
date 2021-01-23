@@ -42,7 +42,16 @@ export function sanitizeHtml(rawHtml: string): string {
 export function extractHeadings(markdown: string): HeadingItem[] {
   const headings: HeadingItem[] = [];
   const lines = markdown.split('\n');
+  let inFence = false;
+
   for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      continue;
+    }
     const match = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
     if (match) {
       const level = match[1].length;
