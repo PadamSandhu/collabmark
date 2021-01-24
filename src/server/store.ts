@@ -120,7 +120,9 @@ export class WorkspaceStore {
       fs.mkdirSync(dir, { recursive: true });
     }
     const data = Buffer.from(this.db.export());
-    fs.writeFileSync(this.dbPath, data);
+    const tmpPath = `${this.dbPath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpPath, data);
+    fs.renameSync(tmpPath, this.dbPath);
   }
 
   private queryAll<T>(
