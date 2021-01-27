@@ -309,6 +309,12 @@ export class CollaborationHub {
       room.delete(ws);
       if (room.size === 0) {
         this.rooms.delete(session.docId);
+      } else {
+        this.broadcast(session.docId, {
+          type: 'presence',
+          docId: session.docId,
+          peers: this.getRoomPeers(session.docId),
+        });
       }
     }
   }
