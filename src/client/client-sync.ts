@@ -171,6 +171,8 @@ export class ClientSyncSession {
     this.content = op.apply(this.content);
     if (nextCursor !== undefined) {
       this.cursor = nextCursor;
+    } else if (this.cursor) {
+      this.cursor = transformCursor(this.cursor, op, true);
     }
     this.state = this.state.applyClient(this, op);
     return op;
@@ -178,6 +180,9 @@ export class ClientSyncSession {
 
   applyLocalOperation(op: TextOperation): void {
     this.content = op.apply(this.content);
+    if (this.cursor) {
+      this.cursor = transformCursor(this.cursor, op, true);
+    }
     this.state = this.state.applyClient(this, op);
   }
 
