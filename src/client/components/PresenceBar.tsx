@@ -41,7 +41,7 @@ export const PresenceBar: React.FC<PresenceBarProps> = ({
     <header className="cm-presence-bar">
       <div className="cm-presence-left">
         <h1 className="cm-doc-title">{title}</h1>
-        <span className="cm-rev-chip">rev {revision}</span>
+        <span className="cm-rev-chip">{`rev ${revision}`}</span>
         <label htmlFor="cm-active-status" className="visually-hidden">
           Document status
         </label>
@@ -64,6 +64,7 @@ export const PresenceBar: React.FC<PresenceBarProps> = ({
             'cm-conn-indicator',
             connected ? 'cm-conn-online' : 'cm-conn-offline'
           )}
+          aria-live="polite"
         >
           <span className="cm-conn-dot" aria-hidden="true" />
           <span>{connected ? SYNC_LABELS[syncState] : 'Offline'}</span>
@@ -95,6 +96,7 @@ export const PresenceBar: React.FC<PresenceBarProps> = ({
         <button
           type="button"
           className={clsx('cm-btn', showHistory && 'cm-btn-active')}
+          aria-expanded={showHistory}
           onClick={onToggleHistory}
         >
           History
