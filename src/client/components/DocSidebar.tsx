@@ -48,7 +48,7 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
     <aside className="cm-sidebar" aria-label="RFC Workspace Documents">
       <div className="cm-sidebar-header">
         <div className="cm-brand">CollabMark</div>
-        <span className="cm-doc-count">{docs.length} RFCs</span>
+        <span className="cm-doc-count">{`${docs.length} RFCs`}</span>
       </div>
 
       <div className="cm-search-box">
