@@ -195,4 +195,29 @@ uiSuite('RevisionTimeline and PresenceBar render snapshots, diffs, and controls'
   assert.ok(openDrawer.includes('new line'));
 });
 
+uiSuite('EditorPane renders remote collaborator caret indicators and ClientSyncSession guards acks', () => {
+  const session = new ClientSyncSession('seed', 0);
+  assert.throws(() => session.serverAck(1), /Unexpected serverAck/);
+
+  const html = ReactDOMServer.renderToString(
+    React.createElement(EditorPane, {
+      content: 'first line\nsecond line',
+      localCursor: { anchor: 0, head: 0 },
+      peers: [
+        {
+          clientId: 'p1',
+          name: 'Priya Nair',
+          color: '#059669',
+          cursor: { anchor: 11, head: 14 },
+          lastSeenAt: '2020-11-12T19:32:25.000Z',
+        },
+      ],
+      onChange: () => undefined,
+      onCursorChange: () => undefined,
+    })
+  );
+  assert.ok(html.includes('Priya Nair'));
+  assert.ok(html.includes('L2:C4'));
+});
+
 uiSuite.run();
