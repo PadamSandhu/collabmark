@@ -43,9 +43,27 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
       <div className="cm-pane-bar">
         <span className="cm-pane-heading">Markdown Source</span>
         <span className="cm-pane-meta">
-          {lineCount} lines · {selectionLabel(content, localCursor)}
+          {`${lineCount} lines · ${selectionLabel(content, localCursor)}`}
         </span>
       </div>
+
+      {activePeers.length > 0 && (
+        <div className="cm-remote-carets" aria-label="Collaborator cursor positions">
+          {activePeers.map((peer) => {
+            const pos = offsetToLineColumn(content, peer.cursor ? peer.cursor.head : 0);
+            return (
+              <span key={peer.clientId} className="cm-caret-chip">
+                <span
+                  className="cm-peer-dot"
+                  style={{ backgroundColor: peer.color }}
+                  aria-hidden="true"
+                />
+                {`${peer.name} @ L${pos.line}:C${pos.column}`}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       <div className="cm-editor-surface">
         <div className="cm-gutter" aria-hidden="true">
