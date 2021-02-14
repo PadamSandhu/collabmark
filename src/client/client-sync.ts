@@ -179,6 +179,9 @@ export class ClientSyncSession {
   }
 
   applyLocalOperation(op: TextOperation): void {
+    if (op.isNoop()) {
+      return;
+    }
     this.content = op.apply(this.content);
     if (this.cursor) {
       this.cursor = transformCursor(this.cursor, op, true);
