@@ -155,4 +155,14 @@ otSuite('transforms cursor offsets and selections across remote edits', () => {
   assert.is(selectionLabel('line1\nline2', { anchor: 6, head: 9 }), 'Ln 2, Col 4 (3 sel)');
 });
 
+otSuite('validates malformed operations and detects noops', () => {
+  const noop = new TextOperation().retain(4);
+  assert.ok(noop.isNoop());
+  assert.ok(new TextOperation().isNoop());
+
+  assert.throws(() => noop.apply('ab'), /Base length mismatch/);
+  assert.throws(() => TextOperation.fromJSON([0]), /Invalid numeric/);
+  assert.throws(() => TextOperation.fromJSON(['']), /Empty string/);
+});
+
 otSuite.run();

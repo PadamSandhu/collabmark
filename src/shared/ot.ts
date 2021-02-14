@@ -168,14 +168,18 @@ export class TextOperation {
     const op = new TextOperation();
     for (const item of raw) {
       if (typeof item === 'number') {
-        if (item === 0) { continue; }
+        if (!Number.isInteger(item) || item === 0) {
+          throw new Error(`Invalid numeric op component: ${item}`);
+        }
         if (item > 0) {
           op.retain(item);
         } else {
           op.delete(-item);
         }
       } else if (typeof item === 'string') {
-        if (item.length === 0) { continue; }
+        if (item.length === 0) {
+          throw new Error('Empty string op component is invalid');
+        }
         op.insert(item);
       } else {
         throw new Error(`Unsupported op component type: ${typeof item}`);
