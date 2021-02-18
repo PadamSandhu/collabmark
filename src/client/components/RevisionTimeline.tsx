@@ -74,7 +74,7 @@ export const RevisionTimeline: React.FC<RevisionTimelineProps> = ({
       </form>
 
       <div className="cm-drawer-section">
-        <h3 className="cm-section-heading">Snapshots ({snapshots.length})</h3>
+        <h3 className="cm-section-heading">{`Snapshots (${snapshots.length})`}</h3>
         {snapshots.length === 0 ? (
           <p className="cm-empty-note">No snapshots saved yet.</p>
         ) : (
@@ -115,8 +115,24 @@ export const RevisionTimeline: React.FC<RevisionTimelineProps> = ({
         )}
       </div>
 
+      {selectedSnapshotId && diffLines.length > 0 && (
+        <div className="cm-drawer-section">
+          <h3 className="cm-section-heading">Diff vs Current</h3>
+          <pre className="cm-diff-view">
+            {diffLines.map((line, idx) => (
+              <div key={idx} className={clsx('cm-diff-line', `cm-diff-${line.type}`)}>
+                <span className="cm-diff-prefix">
+                  {line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '}
+                </span>
+                <span>{line.text}</span>
+              </div>
+            ))}
+          </pre>
+        </div>
+      )}
+
       <div className="cm-drawer-section">
-        <h3 className="cm-section-heading">Recent Revisions ({revisions.length})</h3>
+        <h3 className="cm-section-heading">{`Recent Revisions (${revisions.length})`}</h3>
         {revisions.length === 0 ? (
           <p className="cm-empty-note">No revisions recorded yet.</p>
         ) : (
