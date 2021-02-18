@@ -191,7 +191,11 @@ export const App: React.FC<AppProps> = ({
               : peer
           )
         );
-
+      } else if (msg.type === 'restored') {
+        sessionRef.current.reset(msg.content, msg.revision);
+        setContent(msg.content);
+        setRevision(msg.revision);
+        setSyncState(sessionRef.current.getStateName());
       }
     };
 
