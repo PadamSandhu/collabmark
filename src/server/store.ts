@@ -90,7 +90,9 @@ export class WorkspaceStore {
   }
 
   static async open(dbPath = ':memory:'): Promise<WorkspaceStore> {
-    const SQL = await initSqlJs();
+    const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+    const wasmBinary = fs.readFileSync(wasmPath);
+    const SQL = await initSqlJs({ wasmBinary });
 
     let existing: Buffer | null = null;
     if (dbPath !== ':memory:' && fs.existsSync(dbPath)) {
