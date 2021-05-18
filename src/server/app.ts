@@ -4,6 +4,10 @@ import { isValidStatus, WorkspaceStore } from './store';
 import { renderMarkdown } from './markdown';
 import { CollaborationHub } from './ws-hub';
 
+function paramStr(value: string | string[]): string {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export function createApp(
   store: WorkspaceStore,
   getHub?: () => CollaborationHub | null
@@ -67,7 +71,7 @@ export function createApp(
   });
 
   app.get('/api/docs/:id', (req: Request, res: Response) => {
-    const doc = store.getDoc(req.params.id);
+    const doc = store.getDoc(paramStr(req.params.id));
     if (!doc) {
       res.status(404).json({ error: 'Document not found' });
       return;
@@ -81,7 +85,7 @@ export function createApp(
   app.patch('/api/docs/:id', (req: Request, res: Response) => {
     try {
       const { title, status } = req.body || {};
-      const updated = store.updateDocMeta(req.params.id, { title, status });
+      const updated = store.updateDocMeta(paramStr(req.params.id), { title, status });
       if (!updated) {
         res.status(404).json({ error: 'Document not found' });
         return;
@@ -95,7 +99,7 @@ export function createApp(
   });
 
   app.get('/api/docs/:id/revisions', (req: Request, res: Response) => {
-    const doc = store.getDoc(req.params.id);
+    const doc = store.getDoc(paramStr(req.params.id));
     if (!doc) {
       res.status(404).json({ error: 'Document not found' });
       return;
@@ -109,7 +113,7 @@ export function createApp(
   });
 
   app.get('/api/docs/:id/snapshots', (req: Request, res: Response) => {
-    const doc = store.getDoc(req.params.id);
+    const doc = store.getDoc(paramStr(req.params.id));
     if (!doc) {
       res.status(404).json({ error: 'Document not found' });
       return;
@@ -119,7 +123,7 @@ export function createApp(
   });
 
   app.post('/api/docs/:id/snapshots', (req: Request, res: Response) => {
-    const doc = store.getDoc(req.params.id);
+    const doc = store.getDoc(paramStr(req.params.id));
     if (!doc) {
       res.status(404).json({ error: 'Document not found' });
       return;
@@ -136,8 +140,8 @@ export function createApp(
   app.get('/api/docs/:id/snapshots/:snapshotId/diff', (req: Request, res: Response) => {
     try {
       const lines = store.diffSnapshot(
-        req.params.id,
-        req.params.snapshotId
+        paramStr(req.params.id),
+        paramStr(req.params.snapshotId)
       );
       res.json({ lines });
     } catch (err) {
@@ -153,9 +157,9 @@ export function createApp(
         req.body && typeof req.body.restoredBy === 'string'
           ? req.body.restoredBy
           : 'restore';
-      const snapshotId = req.params.snapshotId;
+      const snapshotId = paramStr(req.params.snapshotId);
       const { document } = store.restoreSnapshot(
-        req.params.id,
+        paramStr(req.params.id),
         snapshotId,
         restoredBy
       );
