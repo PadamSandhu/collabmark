@@ -71,7 +71,14 @@ export class CollaborationHub {
 
   close(): Promise<void> {
     clearInterval(this.heartbeat);
-    return new Promise((resolve) => this.wss.close(() => resolve()));
+    for (const ws of this.sessions.keys()) {
+      ws.terminate();
+    }
+    this.sessions.clear();
+    this.rooms.clear();
+    return new Promise((resolve) => {
+      this.wss.close(() => resolve());
+    });
   }
 
   getRoomPeers(docId: string): CollaboratorPresence[] {
