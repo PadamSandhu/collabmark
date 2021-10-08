@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "build:test": "tsc -p tsconfig.test.json",
     "start": "node dist/server/index.js",
+    "seed": "node dist-test/scripts/seed.js",
     "test": "npm run build:test && uvu dist-test/test .test.js"
   },
   "license": "MIT",
