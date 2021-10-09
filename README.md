@@ -21,3 +21,16 @@ node dist-test/scripts/seed.js
 npm start
 ```
 
+## API Endpoints
+
+- `GET /api/health`
+- `GET /api/docs?q=...&status=draft|review|accepted|superseded`
+- `POST /api/docs`
+- `GET /api/docs/:id`
+- `PATCH /api/docs/:id`
+- `GET /api/docs/:id/revisions`
+- `GET /api/docs/:id/snapshots`
+- `POST /api/docs/:id/snapshots`
+- `GET /api/docs/:id/snapshots/:snapshotId/diff`
+- `POST /api/docs/:id/restore/:snapshotId`
+- `POST /api/render`
