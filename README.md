@@ -1,30 +1,23 @@
 # collabmark
 
-This was written as an experiment into keeping collaborative Markdown clients in sync when one or more other users edit the same document. All changes are sent via WebSockets, transformed against changes received from the server, and appended to a SQLite table. This allows diffs to be generated, or any previous state restored. Changes made locally are held pending acknowledgment from the server, and other users' cursors displayed.
+The original motivation for `collabmark` was to synchronize one or more Markdown editors running in different browsers, all communicating over WebSockets. Operations are applied locally, and held pending acknowledgment from the server. Incoming operations are transformed over any pending local operations, and used to update other users' cursors.
 
-## Quick Start
+![Workspace preview](./docs/ui-preview.png)
+
+## Snapshots, rollback & HTML preview
+
+All operations, and snapshots, are recorded in an SQLite database, so it is straightforward to generate a diff between two snapshots (`GET /api/docs/:id/snapshots/:snapshotId/diff`) and to roll back to any snapshot (`POST /api/docs/:id/restore/:snapshotId`, notifying other users via `/ws`). Documents may be listed according to their `draft`, `review`, `accepted` and `superseded` states (`GET /api/docs`) and converted to safe HTML (`POST /api/render`).
+
+![Architecture](./docs/architecture.svg)
+
+## Building from source
+
+To build, test and initialize the database, see the commands under `scripts` in `package.json`:
 
 ```bash
-npm install --no-package-lock
+npm install
 npm test
 npm run build
 node dist-test/scripts/seed.js
 npm start
 ```
-
-## HTTP & WebSocket Routes
-
-- `WS /ws` (`join`, `op`, `ack`, `cursor`, `presence`, `restored`)
-- `GET /api/health`
-- `GET /api/docs?q=...&status=draft|review|accepted|superseded`
-- `POST /api/docs`
-- `GET /api/docs/:id` / `PATCH /api/docs/:id`
-- `GET /api/docs/:id/revisions`
-- `GET /api/docs/:id/snapshots` / `POST /api/docs/:id/snapshots`
-- `GET /api/docs/:id/snapshots/:snapshotId/diff`
-- `POST /api/docs/:id/restore/:snapshotId`
-- `POST /api/render`
-
-## License
-
-MIT

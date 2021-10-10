@@ -1,7 +1,7 @@
 .PHONY: install build test seed start clean
 
 install:
-	npm install --no-package-lock
+	npm install
 
 build:
 	npm run build
