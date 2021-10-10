@@ -9,6 +9,8 @@ build:
 test:
 	npm test
 
+seed:
+	npm run build:test && node dist-test/scripts/seed.js
 
 start:
 	npm run build && npm start
